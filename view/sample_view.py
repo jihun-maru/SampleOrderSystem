@@ -22,12 +22,7 @@ class SampleView:
         }
 
     def display_sample_list(self, samples: list) -> None:
-        print("-----------------------------")
-        print(f"{'ID':<12} {'이름':<16} {'평균생산시간':>12} {'수율':>8} {'재고':>6}")
-        print("-----------------------------")
-        for s in samples:
-            print(f"{s.sample_id:<12} {s.name:<16} {s.avg_production_time:>12.2f} {s.yield_rate:>8.4f} {s.stock:>6}")
-        print("-----------------------------")
+        self._display_sample_table(samples)
 
     def get_search_keyword(self) -> str:
         return input("검색 키워드 > ")
@@ -36,12 +31,15 @@ class SampleView:
         if not samples:
             print("[결과] 검색된 시료가 없습니다.")
             return
+        self._display_sample_table(samples)
+
+    def get_sample_menu_choice(self) -> str:
+        return input("선택 > ")
+
+    def _display_sample_table(self, samples: list) -> None:
         print("-----------------------------")
         print(f"{'ID':<12} {'이름':<16} {'평균생산시간':>12} {'수율':>8} {'재고':>6}")
         print("-----------------------------")
         for s in samples:
             print(f"{s.sample_id:<12} {s.name:<16} {s.avg_production_time:>12.2f} {s.yield_rate:>8.4f} {s.stock:>6}")
         print("-----------------------------")
-
-    def get_sample_menu_choice(self) -> str:
-        return input("선택 > ")

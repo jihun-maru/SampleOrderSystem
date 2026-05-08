@@ -1,6 +1,7 @@
 import io
 import os
 import sys
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -45,7 +46,6 @@ def run_generate(sample_count: int, order_count: int, reset: bool = False) -> No
     n_o = inserter.insert_orders(orders)
     n_j = inserter.insert_production_jobs(jobs)
 
-    from collections import Counter
     status_counts = Counter(
         (o.status.value if hasattr(o.status, "value") else str(o.status))
         for o in orders

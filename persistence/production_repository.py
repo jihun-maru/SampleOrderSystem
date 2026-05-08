@@ -34,9 +34,7 @@ class ProductionRepository(BaseRepository):
         """저장된 상태를 raw dict로 반환한다. 파일이 없으면 None."""
         return self._read_json()
 
-    # ── 직렬화 헬퍼 ──────────────────────────────────────────
     def _serialize_job(self, job: ProductionJob) -> dict:
-        # ProductionJob.order: Order, ProductionJob.sample: Sample
         return {
             "order_id": job.order.order_id,
             "sample_id": job.sample.sample_id,

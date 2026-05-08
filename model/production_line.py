@@ -27,7 +27,7 @@ class ProductionLine:
 
         job = ProductionJob(order, sample, actual_qty, total_time)
 
-        if self.current_job is None and len(self.queue) == 0:
+        if self.current_job is None and not self.queue:
             self.current_job = job
         else:
             self.queue.append(job)

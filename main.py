@@ -187,11 +187,10 @@ def main():
                 if advance == "1":
                     try:
                         completed_order = production_ctrl.advance_production()
-                        if completed_order is not None:
-                            print(
-                                f"[완료] 주문 {completed_order.order_id} 생산 완료"
-                                f" → {completed_order.status.value}"
-                            )
+                        print(
+                            f"[완료] 주문 {completed_order.order_id} 생산 완료"
+                            f" → {completed_order.status.value}"
+                        )
                     except ValueError as e:
                         print(f"[오류] {e}")
 

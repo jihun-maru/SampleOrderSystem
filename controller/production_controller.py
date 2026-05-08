@@ -32,11 +32,10 @@ class ProductionController:
         if current_job is None:
             raise ValueError("현재 진행 중인 생산 작업이 없습니다.")
 
-        job = self._production_line.current_job
-        order = self._order_repo.find_by_id(job.order.order_id)
-        sample = self._sample_repo.find_by_id(job.sample.sample_id)
+        order = self._order_repo.find_by_id(current_job.order.order_id)
+        sample = self._sample_repo.find_by_id(current_job.sample.sample_id)
 
-        sample.add_stock(job.actual_qty)
+        sample.add_stock(current_job.actual_qty)
         order.transition_to(OrderStatus.CONFIRMED)
 
         self._sample_repo.save(sample)

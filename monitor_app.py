@@ -10,7 +10,8 @@ from monitor.monitor_controller import MonitorController
 from monitor.monitor_view import MonitorView
 
 DATA_DIR = "data"
-REFRESH_INTERVAL = 5  # 기본 자동갱신 주기 (초)
+REFRESH_INTERVAL = 5       # 기본 자동갱신 주기 (초)
+MANUAL_WAIT_SECS = 86400   # 수동모드에서 사실상 무한 대기
 
 
 def main() -> None:
@@ -31,7 +32,7 @@ def main() -> None:
             production = ctrl.get_production_summary()
             view.render_dashboard(stock, orders, production, auto_refresh, interval)
 
-            key = view.get_user_input(interval if auto_refresh else 86400)
+            key = view.get_user_input(interval if auto_refresh else MANUAL_WAIT_SECS)
 
             if key == 'q':
                 break

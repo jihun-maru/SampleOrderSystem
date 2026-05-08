@@ -37,7 +37,6 @@ class SampleRepository(BaseRepository):
     def delete(self, sample_id: str) -> None:
         self.save_all([s for s in self.load_all() if s.sample_id != sample_id])
 
-    # ── 직렬화 헬퍼 ──────────────────────────────────────────
     def _serialize(self, sample: Sample) -> dict:
         return {
             "sample_id": sample.sample_id,
@@ -48,8 +47,6 @@ class SampleRepository(BaseRepository):
         }
 
     def _deserialize(self, data: dict) -> Sample:
-        # Sample.__init__(sample_id, name, avg_production_time, yield_rate)
-        # stock은 생성자 외부에서 할당 (기본값 0으로 초기화됨)
         s = Sample(
             data["sample_id"],
             data["name"],

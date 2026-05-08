@@ -18,20 +18,7 @@ class MonitorController:
         self._production_repo = production_repo
 
     def get_stock_summary(self) -> list[dict]:
-        """
-        각 시료에 대해 아래 dict를 담은 리스트를 반환한다.
-        {
-            "sample_id": str,
-            "name": str,
-            "stock": int,
-            "status": str,   # "여유" | "부족" | "고갈"
-        }
-
-        재고 상태 판단 기준:
-        - 고갈: stock == 0
-        - 부족: 0 < stock < (CONFIRMED + PRODUCING 주문 수량 합계)
-        - 여유: stock >= (CONFIRMED + PRODUCING 주문 수량 합계)
-        """
+        """시료별 재고 현황 반환. status: "여유" | "부족" | "고갈"."""
         samples = self._sample_repo.load_all()
         orders = self._order_repo.load_all()
 
@@ -47,17 +34,7 @@ class MonitorController:
         return result
 
     def get_order_summary(self) -> dict[str, int]:
-        """
-        상태별 주문 건수를 반환한다. REJECTED 제외.
-        반환 예:
-        {
-            "RESERVED": 2,
-            "PRODUCING": 1,
-            "CONFIRMED": 3,
-            "RELEASE": 5,
-        }
-        키는 항상 4개 모두 포함한다 (건수 0이어도 포함).
-        """
+        """상태별 주문 건수 반환 (REJECTED 제외). 4개 키 항상 포함."""
         summary: dict[str, int] = {
             "RESERVED": 0,
             "PRODUCING": 0,
@@ -71,10 +48,7 @@ class MonitorController:
         return summary
 
     def get_production_summary(self) -> dict:
-        """
-        production_repo.load_state() 의 raw dict를 그대로 반환한다.
-        파일이 없거나 비어 있으면 {"current_job": None, "queue": []} 를 반환한다.
-        """
+        """생산 라인 상태 반환. 파일 없으면 {"current_job": None, "queue": []}."""
         state = self._production_repo.load_state()
         if not state:
             return {"current_job": None, "queue": []}

@@ -41,7 +41,6 @@ class OrderRepository(BaseRepository):
     def find_by_status(self, status: OrderStatus) -> list[Order]:
         return [o for o in self.load_all() if o.status == status]
 
-    # ── 직렬화 헬퍼 ──────────────────────────────────────────
     def _serialize(self, order: Order) -> dict:
         return {
             "order_id": order.order_id,
@@ -52,13 +51,11 @@ class OrderRepository(BaseRepository):
         }
 
     def _deserialize(self, data: dict) -> Order:
-        # Order.__init__(order_id, sample_id, customer, quantity)
-        # status는 생성자 외부에서 Enum으로 복원
         o = Order(
             data["order_id"],
             data["sample_id"],
             data["customer"],
             data["quantity"],
         )
-        o.status = OrderStatus(data["status"])  # 문자열 → Enum
+        o.status = OrderStatus(data["status"])
         return o
