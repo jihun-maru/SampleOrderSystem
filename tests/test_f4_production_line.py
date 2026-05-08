@@ -182,8 +182,14 @@ def test_advance_production_confirms_order():
         updated_order = o_repo.find_by_id(order.order_id)
         check(updated_order.status == OrderStatus.CONFIRMED, "생산 완료 → CONFIRMED")
 
+        # 생산 완료: add_stock(actual_qty) 후 consume_stock(quantity)
+        # 초과 생산분(actual_qty - quantity)만 재고에 잔류
+        expected_stock = actual_qty - order.quantity
         updated_sample = s_repo.find_by_id("S001")
-        check(updated_sample.stock == actual_qty, f"생산 완료 → 재고 추가 ({actual_qty}개)")
+        check(
+            updated_sample.stock == expected_stock,
+            f"생산 완료 → 재고 = actual_qty({actual_qty}) - quantity({order.quantity}) = {expected_stock}",
+        )
 
 
 # ──────────────────────────────────────────────

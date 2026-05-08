@@ -36,6 +36,7 @@ class ProductionController:
         sample = self._sample_repo.find_by_id(current_job.sample.sample_id)
 
         sample.add_stock(current_job.actual_qty)
+        sample.consume_stock(order.quantity)  # 주문 수량만큼 차감 (초과 생산분은 재고 잔류)
         order.transition_to(OrderStatus.CONFIRMED)
 
         self._sample_repo.save(sample)
