@@ -1,374 +1,269 @@
-# PLAN.md — S-Semi 더미 데이터 생성 도구 POC 구현 계획
+# PLAN.md — S-Semi 반도체 시료 생산 주문 관리 시스템 최종 구현 계획
 
 ## 목표
 
-기존 완성된 MVC + Repository + Monitor 인프라를 베이스라인으로 삼아,
-S-Semi 도메인 기반 테스트 더미 데이터를 생성하고 SQLite DB에 삽입하는
-독립 실행형 도구를 완성한다.
+4차 POC를 통해 검증된 MVC + Repository + Monitor + Dummy 아키텍처를 기반으로,
+모든 PRD 요구사항을 하나도 빠짐없이 구현하여 프로덕션 수준의 최종 시스템을 완성한다.
 
 ---
 
 ## 완료된 베이스라인
 
-### 1차 POC — MVC 스켈레톤 (✅ 완료)
-
-| Phase | 상태 | 내용 |
-|-------|------|------|
-| Phase 1 | ✅ 완료 | 패키지 뼈대 (model / controller / view / tests / main.py) |
-| Phase 2 | ✅ 완료 | Model 레이어 (Sample, Order, OrderStatus, ProductionLine) |
-| Phase 3 | ✅ 완료 | Controller 레이어 (5개 Controller, 비즈니스 로직 포함) |
-| Phase 4 | ✅ 완료 | View 레이어 (6개 View, 역할 분리 준수) |
-| Phase 5 | ✅ 완료 | main.py 진입점 조립 |
-| Phase 6 | ✅ 완료 | 전체 E2E 통합 테스트 6개 시나리오 통과 |
-
-### 2차 POC — 데이터 영속성 (✅ 완료)
-
-| Phase | 상태 | 내용 |
-|-------|------|------|
-| Phase 7  | ✅ 완료 | `persistence/` 패키지 뼈대 + BaseRepository |
-| Phase 8  | ✅ 완료 | 구체 Repository 3종 (Sample / Order / Production) CRUD + 직렬화 |
-| Phase 9  | ✅ 완료 | Controller → Repository 연동, main.py 의존성 주입 교체 |
-| Phase 10 | ✅ 완료 | `tests/test_persistence.py` — 영속성 CRUD 시나리오 P-1~P-6 |
-| Phase 11 | ✅ 완료 | `tests/test_final.py` — 전체 Phase 순차 실행 + 재시작 E2E |
-
-### 3차 POC — 데이터 모니터링 도구 (✅ 완료)
-
-| Phase | 상태 | 내용 |
-|-------|------|------|
-| Phase 12 | ✅ 완료 | `monitor/` 패키지 (MonitorController + MonitorView) + monitor_app.py |
-| Phase 13 | ✅ 완료 | `tests/test_monitor.py` — 집계·AST 검증 M-1~M-9 |
-| Phase 14 | ✅ 완료 | `tests/test_monitor_final.py` — 전체 Phase E2E 최종 통합 검증 |
+| POC | 범위 | 상태 |
+|-----|------|------|
+| 1차 | MVC 패키지 뼈대 + 인메모리 스켈레톤 (Phase 1~6) | ✅ 완료 |
+| 2차 | JSON 파일 기반 Repository 영속성 (Phase 7~11) | ✅ 완료 |
+| 3차 | 데이터 모니터링 도구 — 읽기 전용 대시보드 (Phase 12~14) | ✅ 완료 |
+| 4차 | 더미 데이터 생성 도구 — SQLite DB 삽입 (Phase D-1~D-4) | ✅ 완료 |
 
 ---
 
-## 신규 구현 Phase (4차 POC — 더미 데이터 생성 도구)
+## PRD 요구사항 정리
 
-### Phase D-1. `dummy/db/` 서브패키지 구현
+### R-1. 시스템 개요 (PRD.md)
 
-#### 목적
+| 요구사항 | 설명 |
+|----------|------|
+| R-1-1 | 콘솔 기반 Python 애플리케이션 |
+| R-1-2 | 생산 라인은 하나이며 시료를 하나씩 생산 |
+| R-1-3 | 주문이 들어온 시료에 대해서만 생산 |
+| R-1-4 | 주문 상태: RESERVED → REJECTED / PRODUCING / CONFIRMED → RELEASE |
+| R-1-5 | REJECTED는 정상 흐름 외 상태로 모니터링에서 제외 |
 
-SQLite DB 연결을 관리하고, S-Semi 도메인 테이블 스키마를 정의하며,
-생성된 더미 데이터를 DB에 삽입하는 영속성 레이어를 구성한다.
+### R-2. 메인 메뉴 (mian-menu-PRD.md)
 
-#### 생성 파일
+| 요구사항 | 설명 |
+|----------|------|
+| R-2-1 | 기능별 선택 화면 Display |
+| R-2-2 | 전체 시료에 대한 요약 정보 표시 |
+| R-2-3 | 메뉴 항목: 시료관리 / 주문(접수·승인·거절) / 모니터링 / 출고처리 / 생산라인 |
 
-```
-dummy/
-├── __init__.py
-└── db/
-    ├── __init__.py
-    ├── connection.py       # SQLite 연결 컨텍스트 매니저
-    ├── schema.py           # 테이블 DDL + 자동 생성 함수
-    └── inserter.py         # 생성 데이터 → DB 삽입 (초기화·upsert 지원)
-```
+### R-3. 시료 관리 (sample-management-PRD.md)
 
-#### `connection.py` 인터페이스
+| 요구사항 | 설명 |
+|----------|------|
+| R-3-1 | 시료 등록: 시료ID, 이름, 평균 생산시간, 수율, 재고 입력 |
+| R-3-2 | 수율 정의: 정상적인 시료 수 / 총 생산 시료 수 (예: 0.9 = 90개/100개) |
+| R-3-3 | 시료 목록 조회: 등록된 모든 시료 + 현재 재고 수량 함께 표시 |
+| R-3-4 | 시료 검색: 이름 등 속성으로 특정 시료 검색 |
 
-```python
-from contextlib import contextmanager
-import sqlite3
+### R-4. 주문 접수 (sample-order-PRD.md)
 
-DB_PATH = "data/dummy.db"
+| 요구사항 | 설명 |
+|----------|------|
+| R-4-1 | 주문 생성: 시료ID + 고객명 + 주문수량 입력 |
+| R-4-2 | 접수 시 주문 상태 = RESERVED |
 
-@contextmanager
-def get_connection(db_path: str = DB_PATH):
-    # data/ 디렉토리 자동 생성
-    # yield conn
-    # finally conn.close()
-```
+### R-5. 주문 승인·거절 (order-judgment-PRD.md)
 
-#### `schema.py` 인터페이스
+| 요구사항 | 설명 |
+|----------|------|
+| R-5-1 | RESERVED 상태 주문 목록 표시 |
+| R-5-2 | 주문 승인: 재고 충분(stock ≥ quantity) → 즉시 CONFIRMED |
+| R-5-3 | 주문 승인: 재고 부족(stock < quantity) → 생산 라인 자동 등록 + PRODUCING |
+| R-5-4 | 주문 거절: 즉시 REJECTED 전환 |
 
-```python
-def create_tables(conn: sqlite3.Connection) -> None:
-    # samples, orders, production_jobs 테이블 DDL 실행
-    # CREATE TABLE IF NOT EXISTS 사용
-```
+### R-6. 모니터링 (monitoring-PRD.md)
 
-DDL 정의:
-```sql
-CREATE TABLE IF NOT EXISTS samples (
-    sample_id            TEXT PRIMARY KEY,
-    name                 TEXT    NOT NULL,
-    avg_production_time  REAL    NOT NULL,
-    yield_rate           REAL    NOT NULL,
-    stock                INTEGER NOT NULL
-);
+| 요구사항 | 설명 |
+|----------|------|
+| R-6-1 | 상태별 주문 수 표시: RESERVED / PRODUCING / CONFIRMED / RELEASE (REJECTED 제외) |
+| R-6-2 | 시료별 재고 수량 표시 |
+| R-6-3 | 재고 상태 표기: 여유 (재고 ≥ CONFIRMED+PRODUCING 주문 합계) |
+| R-6-4 | 재고 상태 표기: 부족 (0 < 재고 < 주문 합계) |
+| R-6-5 | 재고 상태 표기: 고갈 (재고 = 0) |
 
-CREATE TABLE IF NOT EXISTS orders (
-    order_id   TEXT PRIMARY KEY,
-    sample_id  TEXT    NOT NULL,
-    customer   TEXT    NOT NULL,
-    quantity   INTEGER NOT NULL,
-    status     TEXT    NOT NULL,
-    FOREIGN KEY (sample_id) REFERENCES samples(sample_id)
-);
+### R-7. 출고 처리 (Shipping-PRD.md)
 
-CREATE TABLE IF NOT EXISTS production_jobs (
-    order_id     TEXT PRIMARY KEY,
-    sample_id    TEXT    NOT NULL,
-    actual_qty   INTEGER NOT NULL,
-    total_time   REAL    NOT NULL,
-    produced_qty INTEGER NOT NULL DEFAULT 0,
-    is_current   INTEGER NOT NULL DEFAULT 0
-);
-```
+| 요구사항 | 설명 |
+|----------|------|
+| R-7-1 | CONFIRMED 상태 주문에 대해 출고 실행 |
+| R-7-2 | 출고 처리 시 주문 상태 → RELEASE |
 
-#### `inserter.py` 인터페이스
+### R-8. 생산 라인 (production line-PRD.md)
 
-```python
-class DummyInserter:
-    def __init__(self, db_path: str = DB_PATH): ...
+| 요구사항 | 설명 |
+|----------|------|
+| R-8-1 | 실생산량 = ceil(부족분 / (수율 × 0.9)) |
+| R-8-2 | 총생산시간 = 평균생산시간 × 실생산량 |
+| R-8-3 | 생산 완료 시 주문 상태 PRODUCING → CONFIRMED |
+| R-8-4 | 현재 생산 중인 시료 정보 표시 (주문 정보, 현재까지의 생산량 등) |
+| R-8-5 | 생산 대기 큐 목록 출력 (FIFO 전략) |
 
-    def reset(self) -> None:
-        # 모든 테이블 데이터 삭제 (DROP 아님)
+---
 
-    def insert_samples(self, samples: list[Sample]) -> int:
-        # INSERT OR REPLACE, 삽입 건수 반환
+## 최종 구현 Phase
 
-    def insert_orders(self, orders: list[Order]) -> int:
-        # INSERT OR REPLACE, 삽입 건수 반환
+### Phase F-1: 메인 메뉴 (R-2 대응)
 
-    def insert_production_jobs(self, jobs: list[dict]) -> int:
-        # INSERT OR REPLACE, 삽입 건수 반환
-```
+#### 구현 목표
+`main.py`와 `view/main_menu_view.py`가 PRD 요구사항을 완전히 충족하도록 구현한다.
 
-#### 역할 경계
+#### 요구사항 체크리스트
 
-- `dummy/db/*.py`: `print()`, `input()`, 비즈니스 로직, 도메인 계산 금지
+- [ ] **R-2-1** 기능별 선택 화면: 5개 메뉴 번호 + 이름 표시
+- [ ] **R-2-2** 전체 시료 요약 정보: 시료 수, 총 재고, 진행 중인 주문 수 등 요약 표시
+- [ ] **R-2-3** 메뉴 항목 5개 모두 구현: 시료관리 / 주문 / 모니터링 / 출고처리 / 생산라인
+- [ ] 잘못된 입력 처리 (숫자 범위 외, 빈 입력)
+- [ ] 종료 옵션 (`q` 또는 `0`)
 
-#### 검증
+---
 
-> **사전 제공 검증 스크립트:** `tests/test_dummy_d1.py` 는 Phase D-1 agent 실행 전 이미 존재한다.
+### Phase F-2: 시료 관리 (R-3 대응)
+
+#### 구현 목표
+`controller/sample_controller.py`와 `view/sample_view.py`가 PRD 요구사항을 완전히 충족하도록 구현한다.
+
+#### 요구사항 체크리스트
+
+- [ ] **R-3-1** 시료 등록: 시료ID / 이름 / 평균생산시간(float) / 수율(0 < yield_rate ≤ 1) / 재고(int) 입력
+- [ ] **R-3-1** 입력값 유효성 검사: 중복 ID, 수율 범위 초과, 음수 재고 등 거부
+- [ ] **R-3-2** 수율 정의 표시 (등록 화면에 설명 제공)
+- [ ] **R-3-3** 시료 목록 조회: 전체 시료 목록 + 각 시료의 현재 재고 수량 표시
+- [ ] **R-3-4** 시료 검색: 이름(또는 ID)으로 검색 → 결과 없을 시 안내 메시지
+- [ ] SampleRepository를 통해 데이터 영속화
+
+---
+
+### Phase F-3: 주문 처리 (R-4, R-5 대응)
+
+#### 구현 목표
+주문 접수부터 승인/거절까지의 전체 흐름이 PRD를 완전히 충족하도록 구현한다.
+
+#### 요구사항 체크리스트
+
+**주문 접수 (R-4)**
+- [ ] **R-4-1** 시료ID 입력: 등록된 시료만 허용, 없으면 오류
+- [ ] **R-4-1** 고객명 입력: 빈 값 거부
+- [ ] **R-4-1** 주문 수량 입력: 양의 정수만 허용
+- [ ] **R-4-2** 접수 완료 시 주문 상태 = RESERVED, OrderRepository에 저장
+
+**주문 승인·거절 (R-5)**
+- [ ] **R-5-1** RESERVED 목록: RESERVED 상태 주문 전체 표시 (없으면 안내 메시지)
+- [ ] **R-5-2** 승인 — 재고 충분 분기: `stock >= quantity` → 재고 차감 + 상태 CONFIRMED
+- [ ] **R-5-3** 승인 — 재고 부족 분기: `stock < quantity` → 생산 라인 자동 등록 + 상태 PRODUCING
+  - 실생산량 = `ceil(부족분 / (수율 × 0.9))`
+  - 총생산시간 = `평균생산시간 × 실생산량`
+  - 큐에 작업 추가 (현재 작업 없으면 즉시 current로 설정)
+- [ ] **R-5-4** 거절: 상태 REJECTED, 재고 변경 없음
+- [ ] OrderRepository, SampleRepository, ProductionRepository 모두 즉시 저장
+
+---
+
+### Phase F-4: 생산 라인 (R-8 대응)
+
+#### 구현 목표
+`controller/production_controller.py`와 `view/production_view.py`가 PRD를 완전히 충족하도록 구현한다.
+
+#### 요구사항 체크리스트
+
+- [ ] **R-8-1** 실생산량 계산식 정확히 구현: `ceil(부족분 / (수율 × 0.9))`
+- [ ] **R-8-2** 총생산시간 계산식 정확히 구현: `평균생산시간 × 실생산량`
+- [ ] **R-8-3** 생산 완료 처리: `produced_qty >= actual_qty` 시 PRODUCING → CONFIRMED + 다음 큐 작업 자동 시작
+- [ ] **R-8-4** 현재 생산 현황 표시: 주문 ID / 시료명 / 실생산량 / 현재 생산량 / 총 생산시간 등
+- [ ] **R-8-5** 대기 큐 표시: FIFO 순서로 대기 중인 작업 목록 (없으면 안내 메시지)
+- [ ] 생산 라인이 비어있을 때 적절한 안내 메시지 표시
+- [ ] ProductionRepository를 통해 current_job + queue 영속화
+
+---
+
+### Phase F-5: 모니터링 (R-6 대응)
+
+#### 구현 목표
+`controller/monitoring_controller.py`와 `view/monitoring_view.py`가 PRD를 완전히 충족하도록 구현한다.
+
+#### 요구사항 체크리스트
+
+- [ ] **R-6-1** 상태별 주문 수 집계: RESERVED / PRODUCING / CONFIRMED / RELEASE 각각 건수 표시
+- [ ] **R-6-1** REJECTED 주문 제외 확인
+- [ ] **R-6-2** 시료별 재고 수량 표시
+- [ ] **R-6-3** 여유 판정: `재고 ≥ CONFIRMED 주문 수량 합계 + PRODUCING 주문 수량 합계`
+- [ ] **R-6-4** 부족 판정: `0 < 재고 < 주문 수량 합계`
+- [ ] **R-6-5** 고갈 판정: `재고 = 0`
+- [ ] 시료가 없을 때 / 주문이 없을 때 각각 안내 메시지
+
+---
+
+### Phase F-6: 출고 처리 (R-7 대응)
+
+#### 구현 목표
+`controller/shipping_controller.py`와 `view/shipping_view.py`가 PRD를 완전히 충족하도록 구현한다.
+
+#### 요구사항 체크리스트
+
+- [ ] **R-7-1** CONFIRMED 상태 주문 목록 표시 (없으면 안내 메시지)
+- [ ] **R-7-2** 출고 처리: 선택한 CONFIRMED 주문 → RELEASE 전환
+- [ ] OrderRepository에 즉시 저장
+- [ ] 잘못된 주문 선택 처리
+
+---
+
+### Phase F-7: 데이터 모니터링 도구 완성 (3차 POC 검증)
+
+#### 구현 목표
+`monitor_app.py`와 `monitor/` 패키지가 PRD 요구사항을 완전히 충족하는지 검증한다.
+
+#### 체크리스트
+
+- [ ] 대시보드 단일 화면 표시: 헤더(툴 이름 + 갱신 시각) + 시료 재고 현황 + 주문 현황 + 생산 라인 현황
+- [ ] 시료 재고 현황: ID / 이름 / 재고 수량 / 상태(여유·부족·고갈)
+- [ ] 주문 현황: RESERVED / PRODUCING / CONFIRMED / RELEASE 상태별 건수
+- [ ] 생산 라인 현황: 현재 작업 정보 + 대기열 목록
+- [ ] 자동 갱신: 기본 5초 주기
+- [ ] 수동 갱신: 키 입력으로 즉시 갱신
+- [ ] 종료: `q` 입력 또는 Ctrl+C
+
+---
+
+### Phase F-8: 더미 데이터 도구 완성 (4차 POC 검증)
+
+#### 구현 목표
+`dummy_app.py`와 `dummy/` 패키지가 모든 요구사항을 충족하는지 검증한다.
+
+#### 체크리스트
+
+- [ ] 메뉴: 기본 세트(시료 5/주문 20) / 대용량 세트(시료 10/주문 100) / 직접 설정 / DB 초기화 후 재생성 / 종료
+- [ ] Sample 생성기: SAMPLE_POOL 기반, 중복 없는 시료 생성
+- [ ] Order 생성기: REJECTED 미포함, 상태 비율 설정 가능
+- [ ] ProductionJob 생성기: PRODUCING 주문 연동, is_current 플래그 정확
+- [ ] SQLite 스키마 자동 생성 + INSERT OR REPLACE (upsert)
+- [ ] 삽입 결과 요약 출력 (레코드 수 + DB 경로)
+
+---
+
+### Phase F-9: 최종 통합 검증
+
+#### 목표
+전체 시스템의 E2E 시나리오를 검증하고, 모든 PRD 요구사항이 충족됨을 확인한다.
+
+#### 검증 시나리오
+
+| 시나리오 | 흐름 | 검증 항목 |
+|----------|------|----------|
+| S-1 | 시료 등록 → 주문 접수 → 재고 충분 승인 → 출고 | RESERVED→CONFIRMED→RELEASE 정상 흐름 |
+| S-2 | 시료 등록 → 주문 접수 → 재고 부족 승인 → 생산 완료 → 출고 | RESERVED→PRODUCING→CONFIRMED→RELEASE + 생산 계산식 |
+| S-3 | 주문 거절 | RESERVED→REJECTED, 모니터링에서 제외 확인 |
+| S-4 | 복수 주문 + 생산 큐 FIFO 검증 | 큐 순서 보장, 완료 시 다음 작업 자동 시작 |
+| S-5 | 재시작 후 데이터 유지 확인 | Repository 영속성, 상태 복원 정확성 |
+| S-6 | 모니터링 재고 상태(여유/부족/고갈) 검증 | 각 조건 경계값 정확성 |
+
+#### 검증 명령
 
 ```bash
-python tests/test_dummy_d1.py
-```
-
-| 시나리오 | 검증 내용 |
-|----------|----------|
-| D1-1 | 패키지 구조 — `dummy/`, `dummy/db/`, 5개 파일 존재 |
-| D1-2 | `get_connection()` — 컨텍스트 매니저 동작, `DEFAULT_DB_PATH` 상수 |
-| D1-3 | `create_tables()` — 테이블 3개·컬럼 구조·멱등성 |
-| D1-4 | `DummyInserter` — 4개 메서드 존재, 실제 삽입·SELECT 검증, reset, upsert |
-| D1-5 | AST — `dummy/db/*.py` 에 `print()`/`input()` 없음 |
-
----
-
-### Phase D-2. `dummy/` 생성기 구현
-
-#### 목적
-
-S-Semi 도메인에 기반한 현실적인 더미 데이터를 생성하는 Generator를 구현한다.
-기존 `model/` 도메인 클래스(Sample, Order, OrderStatus)를 그대로 사용한다.
-
-#### 생성 파일
-
-```
-dummy/
-├── sample_generator.py      # Sample 더미 데이터 생성
-├── order_generator.py       # Order 더미 데이터 생성
-└── production_generator.py  # ProductionJob 더미 데이터 생성
-```
-
-#### `sample_generator.py` 인터페이스
-
-```python
-# 사전 정의된 반도체 시료 후보 풀
-SAMPLE_POOL = [
-    ("GaN 웨이퍼",  2.5, 0.90),
-    ("SiC 웨이퍼",  3.0, 0.85),
-    ("InP 웨이퍼",  4.0, 0.80),
-    ("GaAs 웨이퍼", 2.0, 0.88),
-    ("Si 웨이퍼",   1.5, 0.95),
-    ("Ge 웨이퍼",   2.8, 0.82),
-    ("AlN 웨이퍼",  3.5, 0.78),
-    ("ZnO 웨이퍼",  2.2, 0.87),
-    ("InGaAs 웨이퍼", 4.5, 0.75),
-    ("AlGaN 웨이퍼",  3.8, 0.83),
-]
-
-def generate_samples(count: int = 5) -> list[Sample]:
-    # SAMPLE_POOL에서 count개 선택 (중복 없음)
-    # sample_id: S001, S002, ...
-    # stock: 0~200 사이 랜덤
-```
-
-#### `order_generator.py` 인터페이스
-
-```python
-# 사전 정의된 고객 후보 풀
-CUSTOMER_POOL = [
-    "A연구소", "B팹리스", "C대학교", "D반도체",
-    "E연구원", "F기업", "G랩", "H테크",
-]
-
-def generate_orders(
-    samples: list[Sample],
-    count: int = 20,
-    status_ratio: dict[str, float] | None = None,
-) -> list[Order]:
-    # status_ratio 기본값: RESERVED 0.2 / PRODUCING 0.2 / CONFIRMED 0.3 / RELEASE 0.3
-    # order_id: O001, O002, ...
-    # quantity: 5~50 사이 랜덤
-    # REJECTED는 생성하지 않음 (정상 흐름 외)
-```
-
-#### `production_generator.py` 인터페이스
-
-```python
-def generate_production_jobs(orders: list[Order], samples: list[Sample]) -> list[dict]:
-    # PRODUCING 상태 주문에 대해서만 생산 작업 생성
-    # 첫 번째 PRODUCING 주문 → is_current=1, 나머지 → is_current=0
-    # actual_qty: ceil(quantity / (yield_rate * 0.9))
-    # total_time: avg_production_time * actual_qty
-    # produced_qty: 0 ~ actual_qty 사이 랜덤 (현재 작업만)
-    # 반환: list[dict] — production_jobs 테이블 스키마와 동일
-```
-
-#### 역할 경계
-
-- `dummy/*.py` (generator): `print()`, `input()`, DB/파일 I/O 금지
-
-#### 검증
-
-> **사전 제공 검증 스크립트:** `tests/test_dummy_d2.py` 는 Phase D-2 agent 실행 전 이미 존재한다.
-
-```bash
-python tests/test_dummy_d2.py
-```
-
-| 시나리오 | 검증 내용 |
-|----------|----------|
-| D2-1 | 파일 구조 — 생성기 3개 파일 존재 |
-| D2-2 | `generate_samples()` — 건수, 속성, 범위, 중복, pool 초과 처리 |
-| D2-3 | `generate_orders()` — 건수, REJECTED 미포함, 4가지 상태, status_ratio, 빈 입력 |
-| D2-4 | `generate_production_jobs()` — PRODUCING 연동, 계산식, is_current, 빈 처리 |
-| D2-5 | AST — `print()`/`input()`/`sqlite3`/`open()` 없음 |
-
----
-
-### Phase D-3. `dummy_app.py` 진입점 + 테스트 작성
-
-#### 목적
-
-생성기와 삽입기를 조합해 사용자가 옵션을 선택하면 더미 데이터를 생성·삽입하는
-진입점을 구현하고, 단위 검증 테스트를 작성한다.
-
-#### `dummy_app.py` 흐름
-
-```python
-# 사전 정의 세트
-PRESET = {
-    "1": {"sample_count": 5,  "order_count": 20,  "label": "기본 세트"},
-    "2": {"sample_count": 10, "order_count": 100, "label": "대용량 세트"},
-}
-
-# 메인 루프
-while True:
-    show_menu()
-    choice = input("선택 > ").strip()
-
-    if choice == "q":
-        break
-    elif choice in ("1", "2"):
-        run_preset(PRESET[choice])
-    elif choice == "3":
-        run_custom()
-    elif choice == "4":
-        run_reset_and_generate()
-
-def run_preset(preset: dict) -> None:
-    samples   = generate_samples(preset["sample_count"])
-    orders    = generate_orders(samples, preset["order_count"])
-    jobs      = generate_production_jobs(orders, samples)
-
-    with get_connection() as conn:
-        create_tables(conn)
-
-    inserter = DummyInserter()
-    n_s = inserter.insert_samples(samples)
-    n_o = inserter.insert_orders(orders)
-    n_j = inserter.insert_production_jobs(jobs)
-
-    print_summary(n_s, n_o, n_j, orders)
-```
-
-#### 생성 파일: `tests/test_dummy.py`
-
-##### 테스트 시나리오
-
-| 번호 | 시나리오 | 검증 내용 |
-|------|----------|----------|
-| D-1 | 패키지 구조 검증 | `dummy/` 디렉토리, `dummy/db/` 서브패키지, `dummy_app.py` 존재 확인 |
-| D-2 | DB 연결 및 스키마 생성 | `get_connection()`, `create_tables()` — 테이블 3개 정상 생성 |
-| D-3 | Sample 생성기 검증 | `generate_samples(5)` — 5개 반환, 속성 타입·범위 검증 |
-| D-4 | Order 생성기 검증 | `generate_orders(samples, 20)` — 20개 반환, REJECTED 미포함, 상태 비율 검증 |
-| D-5 | ProductionJob 생성기 검증 | PRODUCING 주문에만 Job 생성, is_current 플래그 최대 1개 |
-| D-6 | DB 삽입 검증 | `insert_samples/orders/production_jobs` — 삽입 건수 일치, SELECT로 확인 |
-| D-7 | 초기화(reset) 검증 | `reset()` 후 모든 테이블 row 수 = 0 |
-| D-8 | 빈 PRODUCING 처리 | PRODUCING 주문 없을 때 `generate_production_jobs` → 빈 리스트 반환 |
-| D-9 | 역할 경계 (AST) | `dummy/*.py` 에서 `print()` / `input()` / `sqlite3` 직접 호출 미사용 확인 |
-
-##### 테스트 격리
-
-- 각 테스트는 임시 DB 파일(`tempfile.mkstemp(suffix=".db")`)을 사용하고 종료 후 삭제
-- `data/dummy.db` 실제 파일을 오염시키지 않는다
-
----
-
-### Phase D-4. 최종 통합 검증
-
-#### 목적
-
-4차 POC 전체 구현이 완료된 후 단일 명령으로 정합성을 검증한다.
-
-#### 생성 파일: `tests/test_dummy_final.py`
-
-##### 4단계 검증 흐름
-
-| 단계 | 검증 내용 |
-|------|----------|
-| 단계 1 | `test_dummy.py` subprocess 실행 — D-1~D-9 전체 통과 |
-| 단계 2 | E2E 시나리오: 기본 세트(시료 5 / 주문 20) 생성 → DB 삽입 → SELECT 건수 검증 |
-| 단계 3 | reset() 후 재삽입 → 중복 없이 동일 건수 유지 (upsert 검증) |
-| 단계 4 | 파일 구조 확인 — `dummy/`, `dummy/db/`, `dummy_app.py`, 테스트 파일 존재 |
-
-##### E2E 시나리오 검증 항목
-
-| 항목 | 검증 내용 |
-|------|----------|
-| 생성 정확성 | 요청 수량과 실제 생성 수량 일치 |
-| DB 삽입 정확성 | SELECT COUNT 결과가 생성 수량과 일치 |
-| 외래 키 무결성 | orders.sample_id → samples.sample_id 참조 유효 |
-| PRODUCING 연동 | PRODUCING 상태 주문 수 = production_jobs 행 수 |
-| is_current 플래그 | is_current=1인 행 최대 1개 |
-
-##### 검증 명령
-
-```bash
+# 기존 POC 테스트 전체 통과 확인
+python tests/test_final.py
+python tests/test_monitor_final.py
 python tests/test_dummy_final.py
-```
 
-또는 단계별 분리 실행:
-
-```bash
-python tests/test_dummy.py
-python tests/test_dummy_final.py
-python dummy_app.py   # 수동 확인
-```
-
-##### 기대 최종 출력
-
-```
-결과: N개 통과 / 0개 실패
-✓ 최종 통합 검증 완료 — 모든 항목 통과
-  더미 데이터 생성 도구 POC 구현 완성
+# 수동 E2E 확인
+python main.py
+python monitor_app.py
+python dummy_app.py
 ```
 
 ---
 
-## 의존성 흐름 (전체)
+## 의존성 흐름
 
 ```
 main.py (관리 시스템)
@@ -391,64 +286,61 @@ dummy_app.py (더미 데이터 도구, 별도 프로세스)
 
 ---
 
-## 사전 제공 테스트 파일
+## 최종 완료 기준
 
-| 구분 | 파일 | 설명 |
-|------|------|------|
-| **사전 제공** | `tests/test_dummy_d1.py` | Phase D-1 agent 검증용 (구현 전 존재) |
-| **사전 제공** | `tests/test_dummy_d2.py` | Phase D-2 agent 검증용 (구현 전 존재) |
-| **agent 생성** | `tests/test_dummy.py` | Phase D-3 agent의 결과물이자 검증 수단 |
-| **agent 생성** | `tests/test_dummy_final.py` | Phase D-4 agent의 결과물이자 최종 검증 수단 |
+| 항목 | 기준 |
+|------|------|
+| PRD 요구사항 | R-1-1 ~ R-8-5 전체 구현 확인 |
+| 기존 테스트 | `test_final.py` / `test_monitor_final.py` / `test_dummy_final.py` 모두 통과 |
+| E2E 시나리오 | S-1 ~ S-6 전체 통과 |
+| 역할 경계 | AST 정적 검사 위반 없음 |
+| 영속성 | 재시작 후 데이터 완전 복원 |
+| 수동 실행 | `main.py` / `monitor_app.py` / `dummy_app.py` 정상 동작 확인 |
 
 ---
 
-## 체크리스트
+## 전체 체크리스트
 
-### Phase D-1 — `dummy/db/` 서브패키지
+### Phase F-1: 메인 메뉴
+- [ ] R-2-1: 기능별 선택 화면 (5개 메뉴)
+- [ ] R-2-2: 전체 시료 요약 정보 표시
+- [ ] R-2-3: 5개 메뉴 항목 정상 동작
 
-- [ ] `dummy/__init__.py`
-- [ ] `dummy/db/__init__.py`
-- [ ] `dummy/db/connection.py` — `get_connection()` 컨텍스트 매니저, `DEFAULT_DB_PATH` 상수
-- [ ] `dummy/db/schema.py` — `create_tables()`, DDL 3개 테이블, `CREATE TABLE IF NOT EXISTS`
-- [ ] `dummy/db/inserter.py` — `DummyInserter.reset()`, `insert_samples()`, `insert_orders()`, `insert_production_jobs()`
-- [ ] `python tests/test_dummy_d1.py` 전체 통과 ← **자동 검증**
-  - [ ] D1-1: 패키지 구조 7개 항목 통과
-  - [ ] D1-2: connection — 컨텍스트 매니저 동작
-  - [ ] D1-3: schema — 테이블 3개·컬럼·멱등성
-  - [ ] D1-4: inserter — 삽입·reset·upsert
-  - [ ] D1-5: AST — `print()`/`input()` 없음
+### Phase F-2: 시료 관리
+- [ ] R-3-1: 시료 등록 (ID / 이름 / 평균생산시간 / 수율 / 재고 + 유효성 검사)
+- [ ] R-3-3: 시료 목록 조회 (재고 포함)
+- [ ] R-3-4: 시료 검색 (이름/ID)
 
-### Phase D-2 — `dummy/` 생성기
+### Phase F-3: 주문 처리
+- [ ] R-4-1, R-4-2: 주문 접수 (RESERVED)
+- [ ] R-5-1: RESERVED 목록 표시
+- [ ] R-5-2: 재고 충분 승인 → CONFIRMED
+- [ ] R-5-3: 재고 부족 승인 → PRODUCING + 생산 라인 등록
+- [ ] R-5-4: 주문 거절 → REJECTED
 
-- [ ] `dummy/sample_generator.py` — `generate_samples(count)`
-- [ ] `dummy/order_generator.py` — `generate_orders(samples, count, status_ratio)`
-- [ ] `dummy/production_generator.py` — `generate_production_jobs(orders, samples)`
-- [ ] `python tests/test_dummy_d2.py` 전체 통과 ← **자동 검증**
-  - [ ] D2-1: 파일 구조
-  - [ ] D2-2: sample_generator — count, 속성, 범위, 중복, pool 초과
-  - [ ] D2-3: order_generator — REJECTED 미포함, 4가지 상태, status_ratio, 빈 입력
-  - [ ] D2-4: production_generator — PRODUCING 연동, 계산식, is_current, 빈 처리
-  - [ ] D2-5: AST — `print()`/`input()`/`sqlite3`/`open()` 없음
+### Phase F-4: 생산 라인
+- [ ] R-8-1: 실생산량 계산식 (`ceil(부족분 / (수율 × 0.9))`)
+- [ ] R-8-2: 총생산시간 계산식 (`평균생산시간 × 실생산량`)
+- [ ] R-8-3: 생산 완료 → PRODUCING→CONFIRMED + 다음 작업 자동 시작
+- [ ] R-8-4: 현재 생산 현황 표시
+- [ ] R-8-5: 대기 큐 (FIFO) 목록 표시
 
-### Phase D-3 — 진입점 + 테스트
+### Phase F-5: 모니터링
+- [ ] R-6-1: 상태별 주문 수 (REJECTED 제외)
+- [ ] R-6-2: 시료별 재고 수량
+- [ ] R-6-3~5: 재고 상태 표기 (여유/부족/고갈) — 경계값 정확
 
-- [ ] `dummy_app.py` — 메뉴 루프, 기본 세트·대용량 세트·직접 설정·초기화 후 재생성
-- [ ] `tests/test_dummy.py` — 시나리오 D-1 ~ D-9 작성 및 통과
-- [ ] `python tests/test_dummy.py` 전체 통과 ← **자동 검증**
-- [ ] `python dummy_app.py` 수동 확인 통과
+### Phase F-6: 출고 처리
+- [ ] R-7-1: CONFIRMED 목록 표시
+- [ ] R-7-2: 출고 처리 → RELEASE
 
-### Phase D-4 — 최종 통합 검증
+### Phase F-7: 데이터 모니터링 도구
+- [ ] 대시보드 + 자동/수동 갱신 + 종료
 
-- [ ] `tests/test_dummy_final.py` — 4단계 검증 흐름 작성
-- [ ] `python tests/test_dummy_final.py` 전체 통과 ← **자동 검증**
-  - [ ] 단계 1: `test_dummy.py` (D-1~D-9) subprocess 통과
-  - [ ] 단계 2: E2E 기본 세트 삽입·SELECT·외래 키·is_current 검증 통과
-  - [ ] 단계 3: reset + 재삽입 upsert 검증 통과
-  - [ ] 단계 4: 전체 파일 구조 확인 통과
+### Phase F-8: 더미 데이터 도구
+- [ ] 생성 옵션 메뉴 + SQLite 삽입 + 결과 출력
 
-### 최종 확인
-
-- [ ] `dummy_app.py` 실행 시 메뉴 정상 출력
-- [ ] 기본 세트 생성 → `data/dummy.db` 파일 생성 확인
-- [ ] SQLite 클라이언트로 데이터 직접 조회 가능
-- [ ] `python tests/test_dummy_final.py` 전체 통과
+### Phase F-9: 최종 통합 검증
+- [ ] E2E 시나리오 S-1 ~ S-6 통과
+- [ ] 기존 전체 테스트 통과 (`test_final.py`, `test_monitor_final.py`, `test_dummy_final.py`)
+- [ ] 수동 실행 확인 (`main.py`, `monitor_app.py`, `dummy_app.py`)

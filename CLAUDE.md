@@ -2,7 +2,10 @@
 
 ## 프로젝트 개요
 
-가상의 반도체 회사 **S-Semi**의 시료(Sample) 생산 주문 관리 시스템.
+가상의 반도체 회사 **S-Semi**의 시료(Sample) 생산 주문 관리 시스템 **최종 구현 프로젝트**.
+4차 POC를 통해 검증된 MVC + Repository + Monitor + Dummy 아키텍처를 기반으로,
+모든 PRD 요구사항을 빠짐없이 구현한 프로덕션 수준 시스템이다.
+
 콘솔 기반 Python 애플리케이션으로, 담당자가 직접 명령을 입력해 시료 등록·주문 처리·생산라인 운영을 수행한다.
 
 **데이터 모니터링 도구(Data Monitoring Tool)** 는 현재 저장된 JSON 데이터를 읽어
@@ -13,11 +16,12 @@
 생성하고 연결된 SQLite DB에 삽입하는 독립 실행형 도구다.
 기존 `model/` 도메인 객체를 재사용하며, `main.py` / `monitor_app.py`와 별도 프로세스로 동작한다.
 
-**POC 이력:**
+**구현 이력:**
 - **1차 POC (완료):** MVC 패키지 구조와 역할 분리 완성 — 인메모리 스켈레톤
 - **2차 POC (완료):** 데이터 영속성 처리 — JSON 파일 기반 Repository 패턴으로 CRUD 및 재시작 후 데이터 유지 구현
 - **3차 POC (완료):** 데이터 모니터링 도구 — JSON 파일에서 데이터를 읽어 콘솔 대시보드로 실시간 제공
-- **4차 POC (현재):** 더미 데이터 생성 도구 — S-Semi 도메인 테스트 데이터 생성 + SQLite DB 삽입
+- **4차 POC (완료):** 더미 데이터 생성 도구 — S-Semi 도메인 테스트 데이터 생성 + SQLite DB 삽입
+- **최종 구현 (현재):** 전체 PRD 요구사항 완전 구현 + 통합 검증
 
 ## 기술 스택
 
@@ -32,7 +36,7 @@
 ## 패키지 구조 및 역할 분리 원칙
 
 ```
-Dummy-Data-Create-Tool/
+Semiconductor-Sample-Production-Order-Management-System/
 ├── model/               # 데이터 구조 및 비즈니스 로직
 │   ├── __init__.py
 │   ├── sample.py
@@ -64,7 +68,7 @@ Dummy-Data-Create-Tool/
 │   ├── __init__.py
 │   ├── monitor_controller.py
 │   └── monitor_view.py
-├── dummy/               # 더미 데이터 생성 도구 (4차 POC 신규)
+├── dummy/               # 더미 데이터 생성 도구
 │   ├── __init__.py
 │   ├── sample_generator.py      # Sample 더미 데이터 생성
 │   ├── order_generator.py       # Order 더미 데이터 생성
@@ -78,7 +82,7 @@ Dummy-Data-Create-Tool/
 │   ├── samples.json
 │   ├── orders.json
 │   ├── production.json
-│   └── dummy.db         # 더미 데이터 SQLite DB (4차 POC)
+│   └── dummy.db         # 더미 데이터 SQLite DB
 ├── tests/
 │   ├── test_phase1.py
 │   ├── test_phase2.py
@@ -93,11 +97,13 @@ Dummy-Data-Create-Tool/
 │   ├── test_monitor.py
 │   ├── test_phase12.py
 │   ├── test_monitor_final.py
-│   ├── test_dummy.py            # Phase D-3: 더미 도구 단위 검증 (4차 POC 신규)
-│   └── test_dummy_final.py      # Phase D-4: 더미 도구 최종 통합 검증 (4차 POC 신규)
+│   ├── test_dummy_d1.py
+│   ├── test_dummy_d2.py
+│   ├── test_dummy.py
+│   └── test_dummy_final.py
 ├── main.py              # 메인 관리 시스템 진입점
 ├── monitor_app.py       # 데이터 모니터링 도구 진입점
-├── dummy_app.py         # 더미 데이터 생성 도구 진입점 (4차 POC 신규)
+├── dummy_app.py         # 더미 데이터 생성 도구 진입점
 ├── CLAUDE.md
 └── PLAN.md
 ```
@@ -133,7 +139,7 @@ Dummy-Data-Create-Tool/
 | `sample_id` | str | 고유 식별자 |
 | `name` | str | 시료 이름 |
 | `avg_production_time` | float | 평균 생산시간 (단위: 시간) |
-| `yield_rate` | float | 수율 (0 < yield_rate ≤ 1) |
+| `yield_rate` | float | 수율 (0 < yield_rate ≤ 1) — 정상 시료 수 / 총 생산 시료 수 |
 | `stock` | int | 현재 재고 수량 |
 
 ### 주문 (Order)
@@ -149,17 +155,23 @@ Dummy-Data-Create-Tool/
 ### 주문 상태 (OrderStatus)
 
 ```
-RESERVED   → 주문 접수
+RESERVED   → 주문 접수 (초기 상태)
 REJECTED   → 주문 거절 (정상 흐름 외, 모니터링 제외)
 PRODUCING  → 승인 완료 + 재고 부족으로 생산 중
 CONFIRMED  → 승인 완료 + 출고 대기 중
 RELEASE    → 출고 완료
 ```
 
+### 생산 라인
+
+- 하나의 생산 라인은 시료를 하나씩 생산
+- 주문이 들어온 시료에 대해서만 생산
+- 스케줄링 전략: FIFO
+
 ### 생산 계산식
 
 ```
-실생산량 = ceil(부족분 / (수율 * 0.9))
+실생산량  = ceil(부족분 / (수율 × 0.9))
 총생산시간 = 평균생산시간 × 실생산량
 ```
 
@@ -171,16 +183,31 @@ RELEASE    → 출고 완료
 | 부족 | 재고 < 주문 수량 합계, 단 재고 > 0 |
 | 고갈 | 재고 = 0 |
 
+## PRD 요구사항 추적
+
+| PRD 파일 | 기능 | 구현 위치 |
+|----------|------|----------|
+| `PRD.md` | 시스템 개요, 생산 라인 개념, 주문 상태 정의 | `model/`, `controller/` |
+| `mian-menu-PRD.md` | 기능 선택 화면 + 시료 요약 표시 | `view/main_menu_view.py`, `main.py` |
+| `sample-management-PRD.md` | 시료 등록 / 목록 조회(재고 포함) / 이름 검색 | `controller/sample_controller.py`, `view/sample_view.py` |
+| `sample-order-PRD.md` | 주문 접수 (시료ID + 고객명 + 수량 → RESERVED) | `controller/order_controller.py`, `view/order_view.py` |
+| `order-judgment-PRD.md` | RESERVED 목록 조회, 승인(CONFIRMED/PRODUCING 자동 분기), 거절(REJECTED) | `controller/order_controller.py`, `controller/production_controller.py` |
+| `monitoring-PRD.md` | 상태별 주문 수(REJECTED 제외) + 시료별 재고 상태(여유/부족/고갈) | `controller/monitoring_controller.py`, `view/monitoring_view.py` |
+| `Shipping-PRD.md` | CONFIRMED → RELEASE 출고 처리 | `controller/shipping_controller.py`, `view/shipping_view.py` |
+| `production line-PRD.md` | 생산 현황 표시, 대기 큐(FIFO), 생산 완료 시 PRODUCING→CONFIRMED | `controller/production_controller.py`, `view/production_view.py` |
+
 ## 기능 목록
 
 ### 메인 관리 시스템 (`main.py`)
 
 1. **메인 메뉴** — 기능 선택 화면 + 전체 시료 요약 정보
-2. **시료관리** — 시료 등록 / 목록 조회(재고 포함) / 이름 검색
-3. **주문 접수·승인·거절** — RESERVED 목록 확인, 개별 승인/거절
-4. **모니터링** — 상태별 주문 수(REJECTED 제외), 시료별 재고 상태
-5. **출고처리** — CONFIRMED 주문 선택 후 RELEASE 전환
-6. **생산라인** — 현재 생산 현황 + 대기 큐(FIFO) 조회
+2. **시료 관리** — 시료 등록 / 목록 조회(재고 포함) / 이름 검색
+3. **주문 처리** — 주문 접수(RESERVED) + RESERVED 목록 확인 + 개별 승인/거절
+   - 승인 시 재고 충분 → CONFIRMED, 재고 부족 → PRODUCING + 생산 라인 자동 등록
+   - 거절 시 → REJECTED
+4. **모니터링** — 상태별 주문 수(REJECTED 제외), 시료별 재고 상태(여유/부족/고갈)
+5. **출고 처리** — CONFIRMED 주문 선택 후 RELEASE 전환
+6. **생산 라인** — 현재 생산 현황(주문 정보·현재 생산량) + 대기 큐(FIFO) + 생산 완료 처리
 
 ### 데이터 모니터링 도구 (`monitor_app.py`)
 
@@ -188,18 +215,15 @@ RELEASE    → 출고 완료
    - 헤더: 툴 이름, 마지막 갱신 시각
    - 시료 재고 현황: ID / 이름 / 재고 수량 / 상태(여유·부족·고갈)
    - 주문 현황: 상태별 건수 (RESERVED / PRODUCING / CONFIRMED / RELEASE)
-   - 생산라인 현황: 현재 작업 정보 + 대기열 목록
+   - 생산 라인 현황: 현재 작업 정보 + 대기열 목록
 8. **실시간 갱신** — 자동 주기 갱신(기본 5초) + 수동 갱신(키 입력)
 9. **종료** — `q` 입력 또는 Ctrl+C로 종료
 
-### 더미 데이터 생성 도구 (`dummy_app.py`) — 4차 POC 신규
+### 더미 데이터 생성 도구 (`dummy_app.py`)
 
 10. **생성 설정** — 생성할 데이터 종류 및 수량 선택 (시료 수 / 주문 수 / 상태 비율)
 11. **DB 연결 및 스키마 초기화** — SQLite DB 파일 생성, 테이블 DDL 자동 실행
 12. **더미 데이터 생성** — S-Semi 도메인 기반 현실적인 테스트 데이터 생성
-    - 시료: 반도체 소재 기반 이름, 현실적인 수율·생산시간·재고
-    - 주문: 다양한 고객명, 상태별 분포, 수량 범위
-    - 생산 작업: PRODUCING 주문에 연동된 생산 작업 데이터
 13. **DB 삽입** — 생성된 데이터를 SQLite DB에 삽입 (upsert 또는 초기화 후 삽입)
 14. **삽입 결과 요약** — 삽입 완료된 레코드 수 및 DB 경로 출력
 
@@ -335,20 +359,11 @@ tests/
 ├── test_phase12.py         # Phase 12: monitor/ 패키지 구조·import·역할 경계 검증
 ├── test_monitor.py         # Phase 13: 모니터링 도구 집계·AST 검증 M-1~M-9
 ├── test_monitor_final.py   # Phase 14: 전체 Phase E2E 최종 통합 검증
-├── test_dummy_d1.py        # Phase D-1: dummy/db/ 패키지 구조·연결·스키마·삽입기 검증 (사전 제공)
-├── test_dummy_d2.py        # Phase D-2: dummy/ 생성기 3종 검증 (사전 제공)
-├── test_dummy.py           # Phase D-3: 더미 도구 단위 검증 D-1~D-9 (agent 생성)
-└── test_dummy_final.py     # Phase D-4: 더미 도구 최종 통합 검증 (agent 생성)
+├── test_dummy_d1.py        # Phase D-1: dummy/db/ 패키지 구조·연결·스키마·삽입기 검증
+├── test_dummy_d2.py        # Phase D-2: dummy/ 생성기 3종 검증
+├── test_dummy.py           # Phase D-3: 더미 도구 단위 검증 D-1~D-9
+└── test_dummy_final.py     # Phase D-4: 더미 도구 최종 통합 검증
 ```
-
-### 테스트 파일 제공 방식 (4차 POC)
-
-| 구분 | 파일 | 설명 |
-|------|------|------|
-| **사전 제공** (agent 실행 전 존재) | `test_dummy_d1.py` | Phase D-1 agent가 구현 완료 후 실행해 검증 |
-| **사전 제공** (agent 실행 전 존재) | `test_dummy_d2.py` | Phase D-2 agent가 구현 완료 후 실행해 검증 |
-| **agent 생성** (agent가 직접 작성) | `test_dummy.py` | Phase D-3 agent의 결과물이자 검증 수단 |
-| **agent 생성** (agent가 직접 작성) | `test_dummy_final.py` | Phase D-4 agent의 결과물이자 최종 검증 수단 |
 
 ### Phase별 검증 명령
 
@@ -367,8 +382,8 @@ tests/
 | 12 | `python tests/test_phase12.py` | monitor/ 패키지 구조·import·빈 데이터·역할 경계(AST) |
 | 13 | `python tests/test_monitor.py` | 집계 로직 M-1~M-9, 역할 경계(AST) |
 | 14 | `python tests/test_monitor_final.py` | 전체 Phase E2E 최종 통합 검증 |
-| D-1 | `python tests/test_dummy_d1.py` | dummy/db/ 구조·연결·스키마·삽입·AST 검증 ← **자동 검증** |
-| D-2 | `python tests/test_dummy_d2.py` | 생성기 3종 동작·계산식·역할 경계 검증 ← **자동 검증** |
+| D-1 | `python tests/test_dummy_d1.py` | dummy/db/ 구조·연결·스키마·삽입·AST 검증 |
+| D-2 | `python tests/test_dummy_d2.py` | 생성기 3종 동작·계산식·역할 경계 검증 |
 | D-3 | `python tests/test_dummy.py` | 더미 도구 단위 검증 D-1~D-9 |
 | D-4 | `python tests/test_dummy_final.py` | 더미 도구 최종 통합 검증 |
 
@@ -385,19 +400,16 @@ tests/
 | `dummy/*.py` (generator) | `print()`, `input()`, DB/파일 I/O |
 | `dummy/db/*.py` | `print()`, `input()`, 비즈니스 로직, 도메인 계산 |
 
-## 이번 POC 범위 (4차 — 더미 데이터 생성 도구)
+## 최종 구현 범위
 
-- **목표:** S-Semi 도메인 기반 테스트용 더미 데이터를 생성하여 SQLite DB에 삽입
-- **범위:**
-  - `dummy/` 패키지 신규 구현
-    - `sample_generator.py` — 반도체 시료 더미 데이터 생성
-    - `order_generator.py` — 주문 더미 데이터 생성 (상태 비율 설정 가능)
-    - `production_generator.py` — 생산 작업 더미 데이터 생성
-  - `dummy/db/` 서브패키지 신규 구현
-    - `connection.py` — SQLite 연결 컨텍스트 매니저
-    - `schema.py` — 테이블 DDL 정의 + 자동 생성
-    - `inserter.py` — 생성 데이터 → DB 삽입 (초기화·upsert 지원)
-  - `dummy_app.py` — 진입점: 생성 옵션 선택 → 생성 → 삽입 → 결과 출력
-  - `tests/test_dummy.py` — 단위 검증 (D-1~D-9 시나리오)
-  - `tests/test_dummy_final.py` — 최종 통합 검증
-- **제외:** 인증, GUI, 동시성, 기존 JSON 파일 직접 수정
+- **목표:** 모든 PRD 요구사항을 빠짐없이 구현한 프로덕션 수준 시스템 완성
+- **메인 관리 시스템 (`main.py`):**
+  - 메인 메뉴: 5개 기능 선택 + 전체 시료 요약 정보 표시
+  - 시료 관리: 시료 등록(ID/이름/평균생산시간/수율/재고) / 목록 조회(재고 포함) / 이름 검색
+  - 주문 처리: 접수(RESERVED) / RESERVED 목록 조회 / 승인(CONFIRMED or PRODUCING 자동 분기) / 거절(REJECTED)
+  - 생산 라인: 현재 생산 현황(주문 정보·현재 생산량) / 대기 큐(FIFO) 조회 / 생산 완료(PRODUCING→CONFIRMED)
+  - 모니터링: 상태별 주문 수(REJECTED 제외) / 시료별 재고 상태(여유·부족·고갈)
+  - 출고 처리: CONFIRMED 목록 → 선택 → RELEASE 전환
+- **데이터 모니터링 도구 (`monitor_app.py`):** 대시보드 + 자동/수동 갱신 + 종료
+- **더미 데이터 도구 (`dummy_app.py`):** 생성 옵션 → 데이터 생성 → SQLite 삽입 → 결과 출력
+- **제외:** 인증, GUI, 동시성, 네트워크 연동
