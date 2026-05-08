@@ -457,21 +457,26 @@ dummy_app.py (더미 데이터 도구, 별도 프로세스)
 ## 전체 체크리스트
 
 ### Phase F-0: 사전 구현 현황 검증
-- [ ] 기존 테스트 스위트 전체 실행 결과 확인
+- [ ] Phase F 전용 검증 스크립트 실행 (test_f1~f6)
+- [ ] 기존 POC 테스트 스위트 전체 실행 결과 확인
 - [ ] PRD 요구사항 대비 현황 확인 테이블 작성 (✅/⚠️/❌)
 - [ ] Gap 분석 완료 → 후속 Phase 범위 결정
 
 ### Phase F-1: 메인 메뉴
+- [ ] `python tests/test_f1_main_menu.py` 전체 통과
 - [ ] R-2-1: 기능별 선택 화면 (5개 메뉴)
 - [ ] R-2-2: 전체 시료 요약 정보 표시
 - [ ] R-2-3: 5개 메뉴 항목 정상 동작
 
 ### Phase F-2: 시료 관리
-- [ ] R-3-1: 시료 등록 (ID / 이름 / 평균생산시간 / 수율 / 재고 + 유효성 검사)
+- [ ] `python tests/test_f2_sample_management.py` 전체 통과
+- [ ] R-3-1: 시료 등록 (ID / 이름 / 평균생산시간 / 수율 + 유효성 검사)
+  - **Gap**: `yield_rate` 범위 검사 미구현 → `SampleController.register_sample()` 수정 필요
 - [ ] R-3-3: 시료 목록 조회 (재고 포함)
 - [ ] R-3-4: 시료 검색 (이름/ID)
 
 ### Phase F-3: 주문 처리
+- [ ] `python tests/test_f3_order_processing.py` 전체 통과
 - [ ] R-4-1, R-4-2: 주문 접수 (RESERVED)
 - [ ] R-5-1: RESERVED 목록 표시
 - [ ] R-5-2: 재고 충분 승인 → CONFIRMED
@@ -479,18 +484,22 @@ dummy_app.py (더미 데이터 도구, 별도 프로세스)
 - [ ] R-5-4: 주문 거절 → REJECTED
 
 ### Phase F-4: 생산 라인
+- [ ] `python tests/test_f4_production_line.py` 전체 통과
 - [ ] R-8-1: 실생산량 계산식 (`ceil(부족분 / (수율 × 0.9))`)
 - [ ] R-8-2: 총생산시간 계산식 (`평균생산시간 × 실생산량`)
 - [ ] R-8-3: 생산 완료 → PRODUCING→CONFIRMED + 다음 작업 자동 시작
+  - **Gap**: `advance_production()` 작업 없을 때 `ValueError` 미발생 → 수정 필요
 - [ ] R-8-4: 현재 생산 현황 표시
 - [ ] R-8-5: 대기 큐 (FIFO) 목록 표시
 
 ### Phase F-5: 모니터링
+- [ ] `python tests/test_f5_monitoring.py` 전체 통과
 - [ ] R-6-1: 상태별 주문 수 (REJECTED 제외)
 - [ ] R-6-2: 시료별 재고 수량
 - [ ] R-6-3~5: 재고 상태 표기 (여유/부족/고갈) — 경계값 정확
 
 ### Phase F-6: 출고 처리
+- [ ] `python tests/test_f6_shipping.py` 전체 통과
 - [ ] R-7-1: CONFIRMED 목록 표시
 - [ ] R-7-2: 출고 처리 → RELEASE
 

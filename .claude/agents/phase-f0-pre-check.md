@@ -15,9 +15,20 @@ PLAN.md Phase F-0에 해당하는 사전 구현 현황 검증을 수행한다.
 
 ## 실행 순서
 
-### Step 1. 기존 테스트 스위트 전체 실행
+### Step 1. 테스트 스위트 전체 실행
 
-아래 명령을 순서대로 실행하여 현재 통과/실패 현황을 파악한다.
+#### 1-A. Phase F 전용 검증 스크립트 (PRD 요구사항 직접 검증)
+
+```bash
+python tests/test_f1_main_menu.py        # R-2: 메인 메뉴
+python tests/test_f2_sample_management.py # R-3: 시료 관리
+python tests/test_f3_order_processing.py  # R-4·R-5: 주문 처리
+python tests/test_f4_production_line.py   # R-8: 생산 라인
+python tests/test_f5_monitoring.py        # R-6: 모니터링
+python tests/test_f6_shipping.py          # R-7: 출고 처리
+```
+
+#### 1-B. 기존 POC 검증 스크립트
 
 ```bash
 python tests/test_phase1.py

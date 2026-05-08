@@ -362,7 +362,13 @@ tests/
 ├── test_dummy_d1.py        # Phase D-1: dummy/db/ 패키지 구조·연결·스키마·삽입기 검증
 ├── test_dummy_d2.py        # Phase D-2: dummy/ 생성기 3종 검증
 ├── test_dummy.py           # Phase D-3: 더미 도구 단위 검증 D-1~D-9
-└── test_dummy_final.py     # Phase D-4: 더미 도구 최종 통합 검증
+├── test_dummy_final.py     # Phase D-4: 더미 도구 최종 통합 검증
+├── test_f1_main_menu.py    # Phase F-1: 메인 메뉴 PRD 요구사항 검증 (R-2)
+├── test_f2_sample_management.py  # Phase F-2: 시료 관리 PRD 요구사항 검증 (R-3)
+├── test_f3_order_processing.py   # Phase F-3: 주문 처리 PRD 요구사항 검증 (R-4·R-5)
+├── test_f4_production_line.py    # Phase F-4: 생산 라인 PRD 요구사항 검증 (R-8)
+├── test_f5_monitoring.py         # Phase F-5: 모니터링 PRD 요구사항 검증 (R-6)
+└── test_f6_shipping.py           # Phase F-6: 출고 처리 PRD 요구사항 검증 (R-7)
 ```
 
 ### Phase별 검증 명령
@@ -386,6 +392,12 @@ tests/
 | D-2 | `python tests/test_dummy_d2.py` | 생성기 3종 동작·계산식·역할 경계 검증 |
 | D-3 | `python tests/test_dummy.py` | 더미 도구 단위 검증 D-1~D-9 |
 | D-4 | `python tests/test_dummy_final.py` | 더미 도구 최종 통합 검증 |
+| F-1 | `python tests/test_f1_main_menu.py` | 메인 메뉴 PRD 요구사항 검증 (R-2) |
+| F-2 | `python tests/test_f2_sample_management.py` | 시료 관리 PRD 요구사항 검증 (R-3) |
+| F-3 | `python tests/test_f3_order_processing.py` | 주문 처리 PRD 요구사항 검증 (R-4·R-5) |
+| F-4 | `python tests/test_f4_production_line.py` | 생산 라인 PRD 요구사항 검증 (R-8) |
+| F-5 | `python tests/test_f5_monitoring.py` | 모니터링 PRD 요구사항 검증 (R-6) |
+| F-6 | `python tests/test_f6_shipping.py` | 출고 처리 PRD 요구사항 검증 (R-7) |
 
 ### AST 정적 검사 항목
 

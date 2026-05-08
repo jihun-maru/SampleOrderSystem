@@ -77,10 +77,28 @@ def display_ship_result(self, order) -> None:
 
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-6 완료 기준)
+
 ```bash
-python tests/test_phase3.py       # ShippingController 로직
-python tests/test_integration.py  # E2E — CONFIRMED → RELEASE 흐름
-python tests/test_persistence.py  # 출고 후 파일 반영 확인
+python tests/test_f6_shipping.py
 ```
 
-모든 테스트가 `[PASS]`이면 완료.
+이 스크립트가 `✓ Phase F-6 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F6-1 | `list_confirmed_orders()` — CONFIRMED 2개, RESERVED 제외 |
+| F6-1b | `list_confirmed_orders()` — 빈 목록 반환 |
+| F6-2 | `ship_order()` → RELEASE 전환 |
+| F6-3 | RESERVED 주문 출고 시 `ValueError` |
+| F6-4 | 없는 주문ID 출고 시 `ValueError` |
+| F6-5 | 출고 후 Repository 즉시 저장 확인 |
+| F6-6 | `ShippingView` 3개 메서드 존재 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase3.py       # ShippingController 로직
+python tests/test_integration.py  # E2E 흐름
+python tests/test_persistence.py  # 파일 반영 확인
+```

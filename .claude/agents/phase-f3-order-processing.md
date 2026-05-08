@@ -107,13 +107,32 @@ def display_order_result(self, order_id: str, result: str) -> None:
 
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-3 완료 기준)
+
 ```bash
-python tests/test_phase3.py       # Controller 비즈니스 로직, ValueError
-python tests/test_integration.py  # E2E — 재고 충분/부족 승인 시나리오
-python tests/test_persistence.py  # 승인 후 파일 반영 확인
+python tests/test_f3_order_processing.py
 ```
 
-모든 테스트가 `[PASS]`이면 완료.
+이 스크립트가 `✓ Phase F-3 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F3-1 | `place_order()` — RESERVED 상태, 속성 일치 |
+| F3-2 | 없는 시료ID → `ValueError` |
+| F3-3 | `list_reserved_orders()` — 빈 목록, 2개 반환 |
+| F3-4 | 재고 충분 승인 → CONFIRMED + 재고 차감 |
+| F3-5 | 재고 부족 승인 → PRODUCING + 생산 라인 등록 |
+| F3-6 | 거절 → REJECTED + 재고 불변 |
+| F3-7 | 비RESERVED 주문 승인/거절 → `ValueError` |
+| F3-8 | 승인 후 Repository 즉시 저장 확인 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase3.py       # Controller 비즈니스 로직
+python tests/test_integration.py  # E2E 시나리오
+python tests/test_persistence.py  # 파일 반영 확인
+```
 
 ## 실패 시 체크포인트
 

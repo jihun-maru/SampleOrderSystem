@@ -110,12 +110,38 @@ def display_waiting_queue(self, jobs: list) -> None:
 - `controller/production_controller.py`: `print()`, `input()` 금지
 - `view/production_view.py`: 계산 로직 금지 — 출력만 담당
 
+## 알려진 Gap (구현 필요)
+
+현재 코드에서 아래 항목이 PRD를 충족하지 못함:
+- `ProductionController.advance_production()`: 현재 작업 없을 때 `ValueError` 미발생
+
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-4 완료 기준)
+
 ```bash
-python tests/test_phase2.py       # ProductionLine 계산식, ProductionJob 속성
+python tests/test_f4_production_line.py
+```
+
+이 스크립트가 `✓ Phase F-4 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F4-1 | 실생산량 계산식 4개 케이스 (shortage=0 포함) |
+| F4-2 | 총생산시간 계산식 |
+| F4-3 | 첫 작업 → current_job 즉시 설정 |
+| F4-4 | FIFO 큐 순서 (3개 작업) |
+| F4-5 | 생산 완료 → CONFIRMED + 재고 추가 |
+| F4-6 | 생산 완료 후 다음 작업 자동 시작 |
+| F4-7 | 작업 없을 때 `advance_production()` → `ValueError` |
+| F4-8 | `ProductionView` 2개 메서드 존재 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase2.py       # ProductionLine 계산식
 python tests/test_phase3.py       # ProductionController 로직
-python tests/test_integration.py  # E2E — 재고 부족 승인 → 생산 완료 흐름
+python tests/test_integration.py  # E2E 흐름
 python tests/test_persistence.py  # 생산 상태 저장·복원
 ```
 

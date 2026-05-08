@@ -92,10 +92,27 @@ while True:
 
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-1 완료 기준)
+
 ```bash
-python tests/test_phase1.py   # 패키지 구조
-python tests/test_phase4.py   # View 역할 경계 (AST)
-python tests/test_integration.py  # E2E 흐름
+python tests/test_f1_main_menu.py
 ```
 
-모든 테스트가 `[PASS]`이면 완료. 실패 시 해당 항목 수정 후 재실행.
+이 스크립트가 `✓ Phase F-1 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F1-1 | 파일 구조: `view/main_menu_view.py`, `main.py` 존재 |
+| F1-2 | `MainMenuView` 3개 메서드 존재 확인 |
+| F1-3 | `display_menu()` — 5개 메뉴 번호+키워드+종료 옵션 출력 |
+| F1-4 | `display_summary()` — 시료 수·총 재고 출력, 빈 목록 처리 |
+| F1-5 | AST — `controller` import 없음, `math` import 없음 |
+| F1-6 | `main.py` — 5개 메뉴 분기 코드 존재 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase1.py       # 패키지 구조
+python tests/test_phase4.py       # View 역할 경계 (AST)
+python tests/test_integration.py  # E2E 흐름
+```

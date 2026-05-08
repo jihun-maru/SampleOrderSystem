@@ -93,13 +93,36 @@ def display_search_result(self, samples: list, keyword: str) -> None:
 - `controller/sample_controller.py`: `print()`, `input()` 금지 — 비즈니스 로직만
 - `view/sample_view.py`: 비즈니스 로직 금지 — `print()`, `input()` 전담
 
+## 알려진 Gap (구현 필요)
+
+현재 코드에서 아래 항목이 PRD를 충족하지 못함:
+- `register_sample()`: `yield_rate` 범위 검사 없음 → `0 < yield_rate ≤ 1` 위반 시 `ValueError` 필요
+
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-2 완료 기준)
+
 ```bash
-python tests/test_phase2.py   # Model 속성·메서드
-python tests/test_phase3.py   # Controller 비즈니스 로직, ValueError
-python tests/test_phase4.py   # View AST 역할 경계
-python tests/test_integration.py  # E2E 시나리오
+python tests/test_f2_sample_management.py
 ```
 
-모든 테스트가 `[PASS]`이면 완료.
+이 스크립트가 `✓ Phase F-2 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F2-1 | `register_sample()` 정상 등록 (4개 속성 + stock 속성 존재) |
+| F2-2 | 중복 ID → `ValueError` |
+| F2-3 | `yield_rate` 범위 위반 → `ValueError` (0.0, -0.1, 1.1, 2.0) |
+| F2-4 | `list_samples()` — 반환 Sample에 `stock` 속성 존재 |
+| F2-5 | `search_sample()` — 이름 부분 일치, 빈 결과 처리 |
+| F2-6 | `get_sample()` — ID 조회, 없는 ID는 None |
+| F2-7 | `SampleView` 4개 메서드 존재 |
+| F2-8 | AST — `math` import 없음, `open()` 없음 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase2.py       # Model 속성·메서드
+python tests/test_phase3.py       # Controller 비즈니스 로직
+python tests/test_integration.py  # E2E 시나리오
+```

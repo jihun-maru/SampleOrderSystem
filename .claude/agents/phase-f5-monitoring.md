@@ -116,10 +116,28 @@ def display_stock_status(self, stock_data: list) -> None:
 
 ## 검증
 
+### 전용 검증 스크립트 (Phase F-5 완료 기준)
+
 ```bash
-python tests/test_phase3.py       # MonitoringController 집계 로직
-python tests/test_monitor.py      # M-1~M-9 집계·AST 검증
-python tests/test_integration.py  # E2E
+python tests/test_f5_monitoring.py
 ```
 
-모든 테스트가 `[PASS]`이면 완료.
+이 스크립트가 `✓ Phase F-5 검증 완료 — 모든 항목 통과`를 출력하면 완료.
+
+| 검증 항목 | 내용 |
+|----------|------|
+| F5-1 | `get_orders_by_status()` — REJECTED 키 없음 |
+| F5-2 | `get_orders_by_status()` — 4개 상태 키 포함 |
+| F5-3 | 재고=0 → `고갈` |
+| F5-4 | 재고 ≥ 활성합계 → `여유` |
+| F5-5 | 0 < 재고 < 활성합계 → `부족` |
+| F5-6 | 경계값: 재고 = 활성합계 → `여유` |
+| F5-7 | REJECTED 주문은 활성합계 제외 |
+| F5-8 | `MonitoringView` 2개 메서드 존재 |
+
+### 보조 검증
+
+```bash
+python tests/test_phase3.py   # MonitoringController 집계 로직
+python tests/test_monitor.py  # M-1~M-9 집계·AST 검증
+```
