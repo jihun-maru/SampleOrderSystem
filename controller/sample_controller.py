@@ -17,6 +17,8 @@ class SampleController:
     ) -> Sample:
         if self._sample_repo.find_by_id(sample_id) is not None:
             raise ValueError(f"이미 존재하는 시료 ID: {sample_id}")
+        if not (0 < yield_rate <= 1):
+            raise ValueError(f"수율은 0 초과 1 이하여야 합니다: {yield_rate}")
         sample = Sample(sample_id, name, avg_time, yield_rate)
         self._sample_repo.save(sample)
         return sample

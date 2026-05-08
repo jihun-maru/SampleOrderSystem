@@ -27,10 +27,10 @@ class ProductionController:
     def get_waiting_queue(self) -> list[ProductionJob]:
         return self._production_line.get_waiting_jobs()
 
-    def advance_production(self) -> Optional[Order]:
+    def advance_production(self) -> Order:
         current_job = self._production_line.get_current_job()
         if current_job is None:
-            return None
+            raise ValueError("현재 진행 중인 생산 작업이 없습니다.")
 
         job = self._production_line.current_job
         order = self._order_repo.find_by_id(job.order.order_id)
